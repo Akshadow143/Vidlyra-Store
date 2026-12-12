@@ -1708,7 +1708,7 @@ document.addEventListener("keydown", (event) => {
 });
 
 
-// DOWNLOAD SYSTEM — START DOWNLOAD IMMEDIATELY ON CLICK
+// DOWNLOAD SYSTEM — DIRECT ASSET DOWNLOAD WITHOUT OPENING RELEASE PAGE
 
 const celebration = document.getElementById("downloadCelebration");
 const particles = document.getElementById("celebrationParticles");
@@ -1716,8 +1716,47 @@ const celebrationMessage = document.getElementById("celebrationMessage");
 const downloadButtons = document.querySelectorAll(".download-btn");
 let downloadInProgress = false;
 
+function getFileNameFromUrl(url, fallbackAppName) {
+  try {
+    const parsed = new URL(url, window.location.href);
+    const lastPart = parsed.pathname.split("/").filter(Boolean).pop();
+    if (lastPart) return decodeURIComponent(lastPart);
+  } catch (_) {}
+  return fallbackAppName.replace(/\s+/g, "-") + ".apk";
+}
+
+async function triggerDirectDownload(downloadURL, appName) {
+  const fileName = getFileNameFromUrl(downloadURL, appName);
+
+  try {
+    const response = await fetch(downloadURL, { mode: "cors" });
+    if (!response.ok) {
+      throw new Error("Direct fetch failed");
+    }
+    const blob = await response.blob();
+    const blobUrl = URL.createObjectURL(blob);
+
+    const a = document.createElement("a");
+    a.href = blobUrl;
+    a.download = fileName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 60000);
+  } catch (_) {
+    // Fallback for browsers/CORS restrictions: direct download attribute without _blank release page
+    const link = document.createElement("a");
+    link.href = downloadURL;
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+  }
+}
+
 downloadButtons.forEach((button) => {
-  button.addEventListener("click", () => {
+  button.addEventListener("click", async () => {
     if (downloadInProgress) return;
 
     const downloadURL = button.dataset.url;
@@ -1732,16 +1771,6 @@ downloadButtons.forEach((button) => {
     button.disabled = true;
     celebrationMessage.textContent = "Your " + appName + " download is starting! ❤️";
 
-    // Trigger GitHub release asset download immediately.
-    const link = document.createElement("a");
-    link.href = downloadURL;
-    link.target = "_blank";
-    link.rel = "noopener noreferrer";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-
-    // Show the existing celebration without delaying the download.
     if (celebration && particles) {
       particles.innerHTML = "";
       const emojis = ["❤️", "🙌", "👏", "✨", "🧡", "🎉", "⭐"];
@@ -1770,7 +1799,7 @@ downloadButtons.forEach((button) => {
       celebration.classList.add("active");
     }
 
-    // CLOSE CELEBRATION
+    await triggerDirectDownload(downloadURL, appName);
 
     setTimeout(() => {
 
